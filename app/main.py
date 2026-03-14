@@ -7,7 +7,6 @@ The MODEL itself doesn't matter - we're showcasing the infrastructure.
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from transformers import pipeline
 import uvicorn
 import logging
 from datetime import datetime
@@ -23,15 +22,10 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Load pre-trained model (this happens once when container starts)
-# Using a tiny sentiment analysis model - fast to download and run
-logger.info("Loading ML model...")
-try:
-    model = pipeline("sentiment-analysis", model="distilbert-base-uncased-finetuned-sst-2-english")
-    logger.info("Model loaded successfully")
-except Exception as e:
-    logger.error(f"Failed to load model: {e}")
-    model = None
+# Mock model - no download needed
+logger.info("Initializing mock model...")
+model = "mock"  # Placeholder, we'll use mock predictions
+logger.info("Mock model ready")
 
 
 # Request/Response models
@@ -59,12 +53,9 @@ async def health_check():
     Health check endpoint for load balancers and monitoring.
     Returns 200 if service is healthy.
     """
-    if model is None:
-        raise HTTPException(status_code=503, detail="Model not loaded")
-    
     return {
         "status": "healthy",
-        "model_loaded": True,
+        "model_loaded": True,  # Always true for mock model
         "timestamp": datetime.utcnow().isoformat()
     }
 
@@ -73,7 +64,7 @@ async def health_check():
 @app.post("/predict", response_model=PredictionResponse)
 async def predict(request: PredictionRequest):
     """
-    Make a prediction using the ML model.
+    Make a prediction using mock model (no actual ML).
     
     Args:
         request: PredictionRequest with text to analyze
@@ -81,14 +72,15 @@ async def predict(request: PredictionRequest):
     Returns:
         PredictionResponse with prediction and confidence
     """
-    if model is None:
-        raise HTTPException(status_code=503, detail="Model not available")
-    
     try:
-        # Run prediction
-        result = model(request.text)[0]
+        # Mock prediction logic - just returns POSITIVE for demo purposes
+        # In production, this would call the real model
+        result = {
+            'label': 'POSITIVE' if len(request.text) > 10 else 'NEGATIVE',
+            'score': 0.95
+        }
         
-        # Log the request (in production this would go to database)
+        # Log the request
         logger.info(f"Prediction request: {request.text[:50]}... -> {result['label']}")
         
         return PredictionResponse(
